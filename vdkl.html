@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Verimli Ders Çalışma Kontrol Listesi - Program</title>
+  <style>
+    body {
+      font-family: "Times New Roman", Times, serif;
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 16px;
+    }
+    h1 { font-size:1.6rem; margin-bottom:.2rem }
+    .grid {display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #eee}
+    .item-text{font-style:italic;}
+    .controls{display:flex;gap:8px}
+    .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .primary{background:#2563eb;color:white}
+    .muted{background:#eee}
+    .result{margin-top:18px;padding:12px;border-radius:8px;background:#f8fafc}
+    footer{margin-top:28px;font-size:0.9rem;color:#555}
+    label{user-select:none}
+    .suggestions{margin-top:10px}
+  </style>
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <h1>Verimli Ders Çalışma Kontrol Listesi — İnteraktif</h1>
+  <p>Formu doldurun, "Sonucu Göster" ile değerlendirme ve ayrıntılı pedagojik öneriler alın. Çıktıyı PDF olarak indirebilirsiniz.</p>
+
+  <div id="form-area"></div>
+
+  <div style="margin-top:12px">
+    <button id="calc" class="btn primary">Sonucu Göster</button>
+    <button id="downloadPdf" class="btn muted">PDF İndir</button>
+    <button id="reset" class="btn">Sıfırla</button>
+  </div>
+
+  <div id="result" class="result" style="display:none"></div>
+
+  <footer>
+    <small>Not: Maddeler Milli Eğitim Bakanlığı’nın “Verimli Ders Çalışma Kontrol Listesi” ve Kızıltepe RAM’ın “Verimli Ders Çalışma Teknikleri” dokümanından alınmıştır.</small>
+  </footer>
+
+<script>
+// --- Maddeler (kısaltılmış hali yukarıdaki dosyadan alındı) ---
+const itemTexts = [
+  "Zamanı verimli kullanmak için kısa, orta ve uzun dönemli hedefler belirlerim.",
+  "Belirlediğim hedeflerimi her zaman göreceğim bir yere koyarım.",
+  "Hedeflerim arasında öncelik sırası belirlerim.",
+  "Hedeflerimi gerçekleştirmek üzere her gün belirli bir zaman ayırır ve ayırdığım bu zamana uyarım.",
+  "Başarılı olmak için enerjimi okul ile ilgili hedeflerim doğrultusunda kullanırım.",
+  "Çalışma planı yaparken nasıl, ne zaman ve nerede çalışacağıma karar veririm.",
+  "Çalışma planımda her ders ya da konuya ayrılacak süreyi kendi öğrenme hızıma göre planlarım.",
+  "Aynı anda birden fazla iş yapmak yerine bunlardan birini seçer ve ona odaklanırım.",
+  "Ders çalışırken belirli aralıklarla mola veririm.",
+  "Çalışma planımda derslerimi aksatmayacak şekilde sosyal ve kültürel faaliyetlere yer veririm.",
+  "Çalışma planımda okula, dinlenmeye, ev ile ilgili sorumluluklarıma ve uykuya ayırdığım süreyi belirtirim.",
+  "Çalışma saatlerimi kendimi dinlenmiş hissettiğim zamanlara göre planlarım.",
+  "Verimsiz geçirdiğim zamanların farkına varırım ve gerekli önlemleri alırım.",
+  "Teknolojik aletlere (TV, bilgisayar, telefon vb.) ayırdığım zamanı kısıtlarım.",
+  "Uzun konuları küçük parçalara bölerek çalışırım.",
+  "Hatırlamayı kolaylaştırmak için şekil (şema, grafik, tablo) çizerek çalışırım.",
+  "Çalışmayı bitirmeden önce notlarımı hızlıca gözden geçiririm.",
+  "Öğrendiklerimi, uyumadan önce ve sabah kalkınca hızlı bir şekilde gözden geçiririm.",
+  "Öğrendiklerimi ihtiyaç duyduğumda günlük hayatta kullanırım.",
+  "Çalışma masamın yüksekliği boyuma uygundur.",
+  "Çalışma masamı yalnızca ders çalışmak için kullanırım.",
+  "Çalışmaya başlamadan önce gerekli araç gereçleri hazır bulundururum.",
+  "Sürekli aynı yerde ders çalışırım.",
+  "Her zaman masa veya sehpada ve oturarak çalışırım.",
+  "Çalışma ortamımın sessiz sakin olmasına dikkat ederim.",
+  "Çalışma ortamımın düzenli ve sade olmasına dikkat ederim.",
+  "Çalışma masamda, öğreneceğim konu dışındaki materyalleri kaldırırım.",
+  "Ders çalışırken aynı zamanda başka bir işle (TV izlemek, müzik dinlemek, telefonla konuşmak vb.) uğraşmamaya dikkat ederim.",
+  "Çalışma ortamıma dersle ilgili hatırlatıcı notlar asarım.",
+  "Çalışma ortamımda dikkatimi dağıtan afiş, poster vb. bulundurmam.",
+  "Çalışma ortamım ne çok sıcak ne çok soğuktur.",
+  "Çalışma ortamımı düzenli olarak havalandırırım.",
+  "Hayal kurduğumu fark ettiğimde ders çalışmaya ara veririm.",
+  "Hayal kurmayı dinlenme aralarında kendime ödül olarak veririm.",
+  "Ders çalışmaya başlamadan önce çalışacağım konunun ana ve alt başlıklarını, ilk ve son paragraflarını gözden geçiririm.",
+  "Çalışacağım konu ile ilgili olarak ayrıntılı sorular hazırlarım.",
+  "Hazırladığım soruların cevabını bulmak için tekrar tekrar okurum.",
+  "Hazırladığım soruları kendi kendime anlatarak cevaplarım.",
+  "Öğrendiklerimi unutmamak için günlük, haftalık, aylık tekrar yaparım.",
+  "Dinlerken hangi konunun önemli olduğunu ayırt ederim.",
+  "Her konuya ait ana fikirleri anlamaya çalışırım.",
+  "Öğretmenin özellikle üzerinde durduğu noktalara dikkat ederim.",
+  "Anlamadığım konularda soru sorarak, eksik bulduğum yerleri tamamlayarak derse katılırım.",
+  "Dinlediğim konuyu ayrıntılı öğrenmek için başka kaynaklardan (kitap, internet vb.) yararlanırım.",
+  "Derste not tutarım.",
+  "O gün işlenecek konuları okuyarak derse gelirim.",
+  "İşlenecek konular ile ilgili anlamadığım noktaları derste öğretmene sorarım."
+];
+const TOTAL_ITEMS = itemTexts.length;
+
+// --- Öneri Havuzu (PDF’ten alınmış kategoriler) ---
+const suggestionPool = {
+  hedef: [
+    "Net ve ölçülebilir hedefler koy (ör: “Her gün 1 saat çalışacağım”).",
+    "Kısa vadeli hedefler belirle (günlük tekrar, haftada 50 soru çözme).",
+    "Uzun vadeli hedefler belirle (sınav başarısı, yıl sonu ortalamasını yükseltme).",
+    "Hedeflerini küçük parçalara böl (küçük adımlar → büyük başarı).",
+    "Hedeflerini görünür kıl (çalışma masanda yazılı dursun).",
+    "İlerleme takibi yap, gerektiğinde planını güncelle."
+  ],
+  zaman: [
+    "Günlük ve haftalık çalışma programları hazırla.",
+    "Zamanı bloklara böl (çalışma – dinlenme dengesini kur).",
+    "Pomodoro Tekniği uygula (25 dk çalışma + 5 dk mola).",
+    "Görev listesi oluştur ve öncelik sırasına göre sırala.",
+    "En zor konulara enerjinin yüksek olduğu saatlerde çalış.",
+    "Verimsiz geçen zamanı fark edip önlem al.",
+    "Sosyal ve kültürel faaliyetlere de yer ver (denge kur)."
+  ],
+  ortam: [
+    "Sessiz, sakin ve dikkat dağıtıcı olmayan bir ortam seç.",
+    "Aydınlatmayı iyi ayarla, masa-sandalye ergonomik olsun.",
+    "Oda sıcaklığını 20–22 °C arasında tut.",
+    "Masanı sade ve düzenli tut, sadece gerekli materyaller kalsın.",
+    "Telefon, tablet, bilgisayarı mümkünse ortamdan çıkar.",
+    "Ortamı düzenli havalandır.",
+    "Masana ilham verici notlar, küçük motivasyon görselleri koyabilirsin.",
+    "Bitkiler ve doğal ışık zihinsel yorgunluğu azaltır."
+  ],
+  okuma: [
+    "Okurken ana fikir ve alt başlıkları çıkar.",
+    "Cornell not tutma tekniğini uygula.",
+    "Çalıştığın konuyu kendi cümlelerinle özetle.",
+    "Kendi kendine sorular oluştur ve cevapla.",
+    "Konuyu yüksek sesle anlat (öğretme yöntemi).",
+    "Anlamadığın yerde soru sor.",
+    "Ek kaynaklardan faydalan (kitap, video, internet)."
+  ],
+  tekrar: [
+    "Düzenli tekrar yap (günlük – haftalık – aylık).",
+    "Unutma eğrisini kırmak için sık tekrar et.",
+    "Zihin haritaları çizerek konular arası bağlantılar kur.",
+    "Flaş kartlar hazırla, quizlerle kendini test et.",
+    "Ders notlarını düzenli ve anlaşılır tut.",
+    "Çalışmayı bitirmeden önce mutlaka gözden geçir."
+  ],
+  dinleme: [
+    "Derste aktif dinleme yap, önemli noktaları not al.",
+    "Anlamadığında mutlaka soru sor.",
+    "Ek kaynaklardan faydalan (kitap, video, internet).",
+    "Öğretmenin özellikle üzerinde durduğu noktalara dikkat et."
+  ],
+  motivasyon: [
+    "Küçük başarılarını kutla; motivasyonunu artır.",
+    "İlham verici sözler veya resimler kullan.",
+    "Stres anında nefes egzersizleri yap.",
+    "Zor konuları kolay konularla dengele.",
+    "Başarılarını görünür kıl (takvim veya ilerleme tablosu)."
+  ],
+  saglik: [
+    "Günde 7–9 saat uyumaya dikkat et.",
+    "Düzenli beslen (sebze, meyve, bol su).",
+    "Düzenli egzersiz yap (yürüyüş, spor, esneme).",
+    "Aşırı ekran süresinden kaçın, gözlerini dinlendir."
+  ],
+  teknoloji: [
+    "Teknolojiyi dikkat dağıtıcı değil, öğrenmeyi destekleyici araç olarak kullan.",
+    "Eğitim uygulamaları, online testler, interaktif videoları tercih et.",
+    "Aktif öğrenme için grup çalışmaları yap.",
+    "Görsel öğrenme: grafik, tablo, renkli notlar.",
+    "İşitsel öğrenme: sesli tekrar, ders kayıtları dinleme."
+  ]
+};
+
+// --- Form oluştur ---
+const formArea = document.getElementById('form-area');
+for(let i=1;i<=TOTAL_ITEMS;i++){
+  const grid = document.createElement('div');
+  grid.className='grid';
+  const left = document.createElement('div');
+  left.className = 'item-text';
+  left.innerHTML = `<div class="item-num">${i}.</div><div>${itemTexts[i-1]}</div>`;
+  const right = document.createElement('div');
+  right.className='controls';
+  ['Evet','Kısmen','Hayır'].forEach((label,idx)=>{
+    const id = `q${i}_${idx}`;
+    const wrap = document.createElement('label');
+    wrap.innerHTML = `<input type="radio" name="q${i}" value="${idx==0?2:(idx==1?1:0)}" id="${id}"> ${label}`;
+    right.appendChild(wrap);
+  });
+  grid.appendChild(left);
+  grid.appendChild(right);
+  formArea.appendChild(grid);
+}
+
+// --- Değerlendirme ---
+function evaluate(){
+  let score = 0;
+  const answers = [];
+  for(let i=1;i<=TOTAL_ITEMS;i++){
+    const radios = document.getElementsByName('q'+i);
+    let val = null;
+    for(const r of radios){ if(r.checked){ val = Number(r.value); break; }}
+    answers.push(val===null?null:val);
+    if(val!==null) score += val;
+  }
+  const answeredCount = answers.filter(a=>a!==null).length;
+  const percent = answeredCount===0?0:Math.round((score / (answeredCount*2))*100);
+
+  let summary='';
+  if(answeredCount===0){
+    summary = 'Henüz bir cevap girilmedi.';
+  } else if(percent>=80){
+    summary = `Tebrikler! Başarılı bir çalışma düzeniniz var (%${percent}).`;
+  } else if(percent>=50){
+    summary = `Orta düzeyde verimlilik (%${percent}). Daha iyi hale getirilebilir.`;
+  } else {
+    summary = `Çalışma düzeninizin geliştirilmesi gerekiyor (%${percent}).`;
+  }
+
+  // Eksik alanlara göre öneriler seç
+  let suggestions = [];
+  if(answers.slice(0,4).some(v=>v<=1)) suggestions.push(...suggestionPool.hedef);
+  if(answers.slice(4,19).some(v=>v<=1)) suggestions.push(...suggestionPool.zaman);
+  if(answers.slice(19,35).some(v=>v<=1)) suggestions.push(...suggestionPool.ortam);
+  if(answers.slice(35,39).some(v=>v<=1)) suggestions.push(...suggestionPool.okuma, ...suggestionPool.tekrar);
+  if(answers.slice(39,45).some(v=>v<=1)) suggestions.push(...suggestionPool.dinleme);
+  if(answers.slice(45,47).some(v=>v<=1)) suggestions.push(...suggestionPool.motivasyon, ...suggestionPool.saglik);
+  // Her öğrencide teknoloji önerileri eklenebilir
+  if(answers.some(v=>v<=1)) suggestions.push(...suggestionPool.teknoloji);
+
+  return {score, percent, answeredCount, summary, suggestions};
+}
+
+// --- Sonuç Göster ---
+const resultDiv = document.getElementById('result');
+document.getElementById('calc').addEventListener('click',()=>{
+  const r = evaluate();
+  resultDiv.style.display='block';
+  resultDiv.innerHTML = `<strong>Özet:</strong> ${r.summary}<br><strong>Yanıtlanan madde sayısı:</strong> ${r.answeredCount}/${TOTAL_ITEMS}<br><strong>Puan yüzdesi:</strong> ${r.percent}%`;
+  const list = document.createElement('div'); list.className='suggestions';
+  list.innerHTML = '<h3>Ayrıntılı Pedagojik Öneriler:</h3><ul>' + r.suggestions.map(s=>`<li>${s}</li>`).join('') + '</ul>';
+  resultDiv.appendChild(list);
+});
+
+// --- PDF İndir ---
+document.getElementById('downloadPdf').addEventListener('click', async ()=>{
+  const { jsPDF } = window.jspdf;
+  const r = evaluate();
+  const doc = new jsPDF();
+  doc.setFont("times","normal");
+  doc.setFontSize(14);
+  doc.text('Verimli Ders Çalışma Kontrol Listesi - Sonuç', 10, 14);
+  doc.setFontSize(11);
+  doc.text(`Özet: ${r.summary}`, 10, 24);
+  doc.text(`Yanıtlanan: ${r.answeredCount}/${TOTAL_ITEMS}`, 10, 32);
+  doc.text(`Yüzde: ${r.percent}%`, 10, 40);
+
+  doc.text('Ayrıntılı Pedagojik Öneriler:', 10, 50);
+  let y = 58;
+  r.suggestions.forEach(s=>{
+    doc.text(`- ${s}`, 12, y, {maxWidth:180});
+    y+=8; if(y>270){doc.addPage(); y=20;}
+  });
+
+  doc.save('verimli_ders_calisma_sonuc.pdf');
+});
+
+document.getElementById('reset').addEventListener('click',()=>{ if(confirm('Formu sıfırlamak istiyor musunuz?')) location.reload(); });
+</script>
+</body>
+</html>
